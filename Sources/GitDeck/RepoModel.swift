@@ -840,11 +840,12 @@ final class RepoModel: ObservableObject {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p)])
     }
 
-    func openInEditor() {
+    func openInEditor(file rel: String? = nil) {
         let stored = UserDefaults.standard.string(forKey: "editorApp")?.trimmed ?? ""
         let app = stored.isEmpty ? "Visual Studio Code" : stored
+        let target = rel.map { path + "/" + $0 } ?? path
         Task {
-            let r = await Shell.run("/usr/bin/open", ["-a", app, path])
+            let r = await Shell.run("/usr/bin/open", ["-a", app, target])
             if !r.ok { show(L("Не удалось открыть редактор"), L("Приложение «%@» не найдено. Укажите редактор в настройках.", app) + "\n" + r.combined, error: true) }
         }
     }

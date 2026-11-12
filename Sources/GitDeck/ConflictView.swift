@@ -122,6 +122,8 @@ struct ConflictResolverView: View {
             Text("конфликт").font(.caption).padding(.horizontal, 6).padding(.vertical, 1)
                 .background(Capsule().fill(Color.red.opacity(0.25)))
             Spacer()
+            Button { model.openInEditor(file: file.path) } label: { Label("Открыть в редакторе", systemImage: "chevron.left.forwardslash.chevron.right") }
+                .help("Открыть файл в редакторе, чтобы разрешить конфликт вручную")
             Menu {
                 Button("Весь файл: текущая версия") { Task { await model.resolve(file, side: "ours") } }
                 Button("Весь файл: входящая версия") { Task { await model.resolve(file, side: "theirs") } }

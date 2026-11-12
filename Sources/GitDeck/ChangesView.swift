@@ -172,6 +172,7 @@ struct FileRow: View {
                 }
             }
             Divider()
+            Button("Открыть в редакторе") { model.openInEditor(file: file.path) }
             Button("Показать в Finder") { model.revealInFinder(file.path) }
             Button("Копировать путь") { copyToPasteboard(file.path) }
         }
