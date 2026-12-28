@@ -607,7 +607,63 @@ final class RepoModel: ObservableObject {
         }
     }
 
-    func merge(_ b: Branch) async { await run("Merge", ["merge", "--no-edit", b.name], showOutput: true) }
+    /// Merge с `--autostash`: локальные правки не мешают мержу. Если они пересекаются с входящими изменениями,
+    /// возникают обычные конфликты, которые можно решить, либо отменить merge — тогда правки вернутся на место.
+    func merge(_ b: Branch) async {
+        let title = L("Merge")
+        busyCount += 1
+        busyTitle = title
+        let r = await git(["merge", "--no-edit", "--autostash", b.name])
+        busyCount -= 1
+        defer { Task { await refreshAll() } }
+        guard r.ok else {
+            let hint = L("Решите конфликты и завершите merge либо отмените его кнопкой «Отменить операцию»: ветка и ваши локальные правки вернутся как были.")
+            let text = r.combined.isEmpty ? L("Код выхода %lld", Int(r.code)) : r.combined
+            show(L("%@: ошибка", title), text + (r.combined.contains("CONFLICT") ? "\n\n" + hint : ""), error: true)
+            return
+        }
+        if r.combined.contains("Applying autostash resulted in conflicts") {
+            show(title, r.combined + "\n\n" + L("Merge выполнен, но ваши локальные правки конфликтуют с результатом. Они сохранены в stash — решите конфликты в файлах."), error: true)
+            return
+        }
+        // «Already up to date» часто означает устаревшую локальную ветку: на сервере коммиты есть, а локально их нет.
+        let upstream = b.isRemote ? "" : b.upstream
+        if r.combined.contains("Already up to date"), !upstream.isEmpty {
+            let c = await git(["rev-list", "--count", "\(b.name)..\(upstream)"], log: false, env: ["GIT_OPTIONAL_LOCKS": "0"])
+            if c.ok, let n = Int(c.out.trimmingCharacters(in: .whitespacesAndNewlines)), n > 0 {
+                show(L("Merge: влито не всё"),
+                     L("Ветка «%@» отстала от «%@» на %lld коммит(ов), поэтому мерж ничего не принёс. Сначала обновите её (Pull/Fetch) или вливайте «%@» напрямую.",
+                       b.name, upstream, n, upstream),
+                     error: true)
+                return
+            }
+        }
+        if !r.combined.isEmpty { show(title, r.combined, error: false) }
+    }
+    /// Подтягивает локальную ветку до состояния её upstream без checkout (fast-forward через fetch).
+    /// Рабочая копия и локальные правки не затрагиваются; если ветка разошлась с сервером — git откажет.
+    func updateBranch(_ b: Branch) async {
+        let title = L("Обновить ветку %@", b.name)
+        busyCount += 1
+        busyTitle = title
+        defer { busyCount -= 1 }
+        let remote = (await git(["config", "branch.\(b.name).remote"], log: false)).out.trimmed
+        let merge = (await git(["config", "branch.\(b.name).merge"], log: false)).out.trimmed
+        guard !remote.isEmpty, merge.hasPrefix("refs/heads/") else {
+            show(L("%@: ошибка", title), L("У ветки «%@» не настроен upstream", b.name), error: true)
+            return
+        }
+        let r = await git(["fetch", remote, "\(merge):refs/heads/\(b.name)"])
+        if r.ok {
+            show(title, r.combined.isEmpty ? L("Уже актуальна") : r.combined, error: false)
+        } else {
+            show(L("%@: ошибка", title),
+                 r.combined + "\n\n" + L("Обновление только fast-forward: если ветка разошлась с сервером, влейте или перебазируйте её вручную."),
+                 error: true)
+        }
+        await refreshAll()
+    }
+
     func rebase(onto b: Branch) async { await run("Rebase", ["rebase", b.name], showOutput: true) }
 
     // MARK: history actions

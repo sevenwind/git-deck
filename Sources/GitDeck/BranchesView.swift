@@ -59,6 +59,9 @@ struct BranchRow: View {
                 Button("Checkout") { Task { await model.checkout(branch) } }
                 Button("Влить «\(branch.name)» в текущую (merge)") { Task { await model.merge(branch) } }
                 Button("Rebase текущей на «\(branch.name)»") { Task { await model.rebase(onto: branch) } }
+                if !branch.isRemote && !branch.upstream.isEmpty {
+                    Button("Обновить «\(branch.name)» до актуальной (без checkout)") { Task { await model.updateBranch(branch) } }
+                }
                 Divider()
             }
             Button("Создать ветку отсюда…") { model.promptNewBranch(from: branch.name) }
