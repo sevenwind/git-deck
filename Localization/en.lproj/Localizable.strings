@@ -376,3 +376,13 @@
 "Приложение «%@» не найдено. Укажите редактор в настройках." = "App “%@” was not found. Set the editor in Settings.";
 "Папка для клонирования" = "Clone folder";
 "Выбрать…" = "Choose…";
+"Обновить «%@» до актуальной (без checkout)" = "Update “%@” to latest (without checkout)";
+"Открыть файл в редакторе, чтобы разрешить конфликт вручную" = "Open the file in the editor to resolve the conflict manually";
+"Решите конфликты и завершите merge либо отмените его кнопкой «Отменить операцию»: ветка и ваши локальные правки вернутся как были." = "Resolve the conflicts and complete the merge, or abort it with the “Abort Operation” button: the branch and your local changes will be restored as they were.";
+"Merge выполнен, но ваши локальные правки конфликтуют с результатом. Они сохранены в stash — решите конфликты в файлах." = "Merge completed, but your local changes conflict with the result. They are saved in the stash — resolve the conflicts in the files.";
+"Merge: влито не всё" = "Merge: not everything was merged";
+"Ветка «%@» отстала от «%@» на %lld коммит(ов), поэтому мерж ничего не принёс. Сначала обновите её (Pull/Fetch) или вливайте «%@» напрямую." = "Branch “%@” is behind “%@” by %lld commit(s), so the merge brought nothing in. Update it first (Pull/Fetch) or merge “%@” directly.";
+"Обновить ветку %@" = "Update branch %@";
+"У ветки «%@» не настроен upstream" = "Branch “%@” has no upstream configured";
+"Уже актуальна" = "Already up to date";
+"Обновление только fast-forward: если ветка разошлась с сервером, влейте или перебазируйте её вручную." = "Only fast-forward updates are possible: if the branch has diverged from the server, merge or rebase it manually.";
