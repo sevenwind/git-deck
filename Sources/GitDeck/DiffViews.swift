@@ -56,12 +56,12 @@ struct DiffTextView: View {
         let langs = Self.languages(for: lines)
         let theme = SyntaxTheme.byID(themeID)
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { i, l in DiffLineView(line: l, lang: langs[i], theme: theme) }
             }
             .padding(.vertical, 6)
-            .textSelection(.enabled)
         }
+        .textSelection(.enabled)
         .background(theme.background ?? Color(nsColor: .textBackgroundColor))
         .environment(\.colorScheme, theme.colorScheme ?? systemScheme)
         .overlay { if text.trimmed.isEmpty { Text("Нет изменений").foregroundStyle(.secondary) } }
@@ -81,7 +81,7 @@ struct HunkDiffView: View {
         let lang = SyntaxLang.forExtension(path)
         let theme = SyntaxTheme.byID(themeID)
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 if diff.isBinary {
                     Text("Бинарный файл").padding()
                 }
@@ -110,10 +110,13 @@ struct HunkDiffView: View {
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.blue.opacity(0.10))
                     ForEach(Array(h.lines.enumerated()), id: \.offset) { _, l in DiffLineView(line: l, lang: lang, theme: theme) }
+                        .id("\(h.id)-lines")
                 }
             }
-            .textSelection(.enabled)
         }
+        // Своя идентичность на файл/режим: иначе ленивые строки переиспользуются между файлами и остаются пустыми.
+        .id("\(path)|\(staged)|\(untracked)")
+        .textSelection(.enabled)
         .background(theme.background ?? Color(nsColor: .textBackgroundColor))
         .environment(\.colorScheme, theme.colorScheme ?? systemScheme)
     }
