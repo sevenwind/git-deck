@@ -194,16 +194,20 @@ struct CloneSheet: View {
             HStack {
                 Picker("В папку", selection: $parent) {
                     ForEach(store.workspaces, id: \.self) { Text(($0 as NSString).abbreviatingWithTildeInPath).tag($0) }
-                    if !parent.isEmpty && !store.workspaces.contains(parent) { Text(parent).tag(parent) }
+                    if !parent.isEmpty && !store.workspaces.contains(parent) { Text((parent as NSString).abbreviatingWithTildeInPath).tag(parent) }
                 }
                 Button("Другая…") { if let p = store.pickFolder(L("Куда клонировать")) { parent = p } }
             }
             TextField("Имя папки", text: $name, onEditingChanged: { _ in nameEdited = true })
                 .textFieldStyle(.roundedBorder)
             HStack {
-                if store.cloning { ProgressView().controlSize(.small); Text("Клонирование…").foregroundStyle(.secondary) }
+                if store.cloning {
+                    ProgressView().controlSize(.small)
+                    Group { if store.cloneProgress.isEmpty { Text("Клонирование…") } else { Text(verbatim: store.cloneProgress) } }
+                        .font(.caption).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).help(store.cloneProgress)
+                }
                 Spacer()
-                Button("Отмена") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Отмена") { if store.cloning { store.cancelClone() } else { dismiss() } }.keyboardShortcut(.cancelAction)
                 Button("Клонировать") {
                     Task { await store.clone(url: url.trimmed, parent: parent, name: name.trimmed) }
                 }
@@ -213,7 +217,7 @@ struct CloneSheet: View {
         }
         .padding(20)
         .frame(width: 520)
-        .onAppear { if parent.isEmpty { parent = store.workspaces.first ?? "" } }
+        .onAppear { if parent.isEmpty { parent = store.projectsFolder } }
     }
 
     private func guessName(_ u: String) -> String {

@@ -156,6 +156,11 @@ struct SettingsView: View {
             ThemePreview(theme: SyntaxTheme.byID(syntaxTheme))
             TextField("Редактор (имя приложения)", text: $editorApp, prompt: Text("Visual Studio Code, Cursor, Zed…"))
             TextField("Терминал (имя приложения)", text: $terminalApp, prompt: Text("Terminal, iTerm, Warp…"))
+            LabeledContent("Папка для клонирования") {
+                Text((store.projectsFolder as NSString).abbreviatingWithTildeInPath)
+                    .lineLimit(1).truncationMode(.middle).help(store.projectsFolder)
+                Button("Выбрать…") { if let p = store.pickFolder(L("Папка для клонирования")) { store.projectsFolder = p } }
+            }
             Stepper("Глубина поиска репозиториев: \(scanDepth)", value: $scanDepth, in: 1...10)
             Toggle("Отключить Husky (HUSKY=0) для операций из приложения", isOn: $disableHusky)
             Toggle("Показывать в строке меню вместо Dock", isOn: $menuBarMode)

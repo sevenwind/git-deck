@@ -42,6 +42,11 @@ final class AppStore: ObservableObject {
     @Published var showClone = false
     @Published var banner: Banner?
     @Published var cloning = false
+    @Published var cloneProgress = ""
+    private var cloneControl: RunControl?
+    /// Папка, которая подставляется в окне клонирования; задаётся в настройках.
+    nonisolated static let defaultProjectsFolder = NSHomeDirectory() + "/projects"
+    @Published var projectsFolder: String { didSet { UserDefaults.standard.set(projectsFolder, forKey: "projectsFolder") } }
     @Published var updatingWorkspaces: Set<String> = []
     @Published var prompt: PromptRequest?
     @Published var showOrgSync = false
@@ -55,6 +60,7 @@ final class AppStore: ObservableObject {
         workspaces = UserDefaults.standard.stringArray(forKey: "workspaces") ?? []
         extraRepos = UserDefaults.standard.stringArray(forKey: "extraRepos") ?? []
         favorites = Set(UserDefaults.standard.stringArray(forKey: "favorites") ?? [])
+        projectsFolder = UserDefaults.standard.string(forKey: "projectsFolder") ?? Self.defaultProjectsFolder
         Loc.prepare()
         ShellEnv.shared.resolve()
         rescan()
@@ -160,11 +166,29 @@ final class AppStore: ObservableObject {
         if selected == p { selected = nil }
     }
 
+    /// Прерывает текущий git clone; недокачанную папку убирает `clone` после выхода git.
+    func cancelClone() { cloneControl?.cancel(); cloneProgress = L("Прерываю…") }
+
     func clone(url: String, parent: String, name: String) async {
+        guard !cloning else { return }
         let target = parent + "/" + name
+        let targetExisted = FileManager.default.fileExists(atPath: target)
+        do {
+            try FileManager.default.createDirectory(atPath: parent, withIntermediateDirectories: true)
+        } catch {
+            banner = Banner(title: L("git clone: ошибка"), text: error.localizedDescription, isError: true)
+            return
+        }
+        let control = RunControl()
+        cloneControl = control
+        cloneProgress = ""
         cloning = true
-        let r = await Shell.run("/usr/bin/env", ["git", "clone", "--progress", url, target], cwd: parent)
-        cloning = false
+        defer { cloning = false; cloneControl = nil }
+        let r = await Shell.run("/usr/bin/env", ["git", "clone", "--progress", url, target], cwd: parent, control: control) { [weak self] chunk in
+            // git перерисовывает строку прогресса через \r — показываем последнюю
+            guard let line = chunk.split(whereSeparator: \.isNewline).last.map({ String($0).trimmed }), !line.isEmpty else { return }
+            Task { @MainActor in if !control.isCancelled { self?.cloneProgress = line } }
+        }
         if r.ok {
             let inWorkspace = workspaces.contains { target.hasPrefix($0 + "/") }
             if !inWorkspace { extraRepos.append(target) }
@@ -172,6 +196,12 @@ final class AppStore: ObservableObject {
             selected = target
             showClone = false
             banner = Banner(title: L("Клонировано"), text: target, isError: false)
+        } else if control.isCancelled {
+            // папку, существовавшую до клонирования, не трогаем
+            if !targetExisted {
+                await Task.detached { try? FileManager.default.removeItem(atPath: target) }.value
+            }
+            showClone = false
         } else {
             banner = Banner(title: L("git clone: ошибка"), text: r.combined, isError: true)
         }

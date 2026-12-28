@@ -82,7 +82,8 @@ enum Shell {
 
     static func runSync(_ exe: String, _ args: [String], cwd: String?,
                         env: [String: String] = [:], stdin: String? = nil,
-                        control: RunControl? = nil) -> CmdResult {
+                        control: RunControl? = nil,
+                        onErr: (@Sendable (String) -> Void)? = nil) -> CmdResult {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = args
@@ -98,14 +99,14 @@ enum Shell {
 
         let outBox = DataBox(), errBox = DataBox()
         let outDone = DispatchSemaphore(value: 0), errDone = DispatchSemaphore(value: 0)
-        func attach(_ pipe: Pipe, _ box: DataBox, _ done: DispatchSemaphore) {
+        func attach(_ pipe: Pipe, _ box: DataBox, _ done: DispatchSemaphore, _ onData: (@Sendable (String) -> Void)? = nil) {
             pipe.fileHandleForReading.readabilityHandler = { h in
                 let d = h.availableData
-                if d.isEmpty { h.readabilityHandler = nil; done.signal() } else { box.append(d) }
+                if d.isEmpty { h.readabilityHandler = nil; done.signal() } else { box.append(d); onData?(String(decoding: d, as: UTF8.self)) }
             }
         }
         attach(o, outBox, outDone)
-        attach(er, errBox, errDone)
+        attach(er, errBox, errDone, onErr)
 
         do { try p.run() } catch {
             o.fileHandleForReading.readabilityHandler = nil
@@ -127,10 +128,11 @@ enum Shell {
 
     static func run(_ exe: String, _ args: [String], cwd: String? = nil,
                     env: [String: String] = [:], stdin: String? = nil,
-                    control: RunControl? = nil) async -> CmdResult {
+                    control: RunControl? = nil,
+                    onErr: (@Sendable (String) -> Void)? = nil) async -> CmdResult {
         await withCheckedContinuation { c in
             DispatchQueue.global(qos: .userInitiated).async {
-                c.resume(returning: runSync(exe, args, cwd: cwd, env: env, stdin: stdin, control: control))
+                c.resume(returning: runSync(exe, args, cwd: cwd, env: env, stdin: stdin, control: control, onErr: onErr))
             }
         }
     }

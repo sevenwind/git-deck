@@ -374,3 +374,5 @@
 "Редактор (имя приложения)" = "Editor (app name)";
 "Не удалось открыть редактор" = "Could not open editor";
 "Приложение «%@» не найдено. Укажите редактор в настройках." = "App “%@” was not found. Set the editor in Settings.";
+"Папка для клонирования" = "Clone folder";
+"Выбрать…" = "Choose…";
